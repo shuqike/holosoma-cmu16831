@@ -1,0 +1,53 @@
+{
+  "algorithm": "fastsac",
+  "simulator": "mjwarp",
+  "checkpoint": "20261112_033524-g1_29dof_fast_sac_manager-locomotion/model_0001000.pt",
+  "checkpoint_sha256": "1eaeeb3aa12ab1241c9c01124e52ebcc8262dbb21fa00b5283fcc24b1ddfb056",
+  "seed": 31415,
+  "num_envs": 512,
+  "protocol": "frozen first episode (evaluate_g1_checkpoint.py protocol)",
+  "curriculum_from_checkpoint": false,
+  "training_transitions": 4100096,
+  "initial_penalty_scale": 0.5,
+  "completed_episodes": 512,
+  "censored_episodes": 0,
+  "simulated_control_steps": 798,
+  "evaluation_simulator_transitions": 408576,
+  "final_penalty_scale": 0.5,
+  "max_episode_seconds": 20.0,
+  "gamma": 0.97,
+  "timeout_fraction": 0.0,
+  "fall_fraction": 1.0,
+  "episode_return": {
+    "mean": 34.57344055175781,
+    "standard_error": 1.691693902015686
+  },
+  "discounted_episode_return": {
+    "mean": 6.793997764587402,
+    "standard_error": 0.05656830966472626
+  },
+  "episode_seconds": {
+    "mean": 3.0800390243530273,
+    "standard_error": 0.13592268526554108
+  },
+  "linear_velocity_episode_score": {
+    "mean": 2.071880340576172,
+    "standard_error": 0.19726376235485077
+  },
+  "angular_velocity_episode_score": {
+    "mean": 3.955721139907837,
+    "standard_error": 0.2276870459318161
+  },
+  "action_rate_episode_penalty": {
+    "mean": 1.4524996280670166,
+    "standard_error": 0.044178735464811325
+  },
+  "episode_planar_velocity_rmse_mps": {
+    "mean": 1.0517327785491943,
+    "standard_error": 0.01663176901638508
+  },
+  "episode_yaw_velocity_rmse_radps": {
+    "mean": 0.7686508893966675,
+    "standard_error": 0.01309322752058506
+  }
+}

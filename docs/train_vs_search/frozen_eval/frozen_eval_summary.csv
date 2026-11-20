@@ -1,0 +1,10 @@
+name,algorithm,training_transitions,num_envs,seed,fall_fraction,episode_seconds_mean,episode_seconds_se,episode_return_mean,episode_return_se,discounted_episode_return_mean,discounted_episode_return_se,linear_velocity_episode_score_mean,linear_velocity_episode_score_se,angular_velocity_episode_score_mean,angular_velocity_episode_score_se,episode_planar_velocity_rmse_mps_mean,episode_planar_velocity_rmse_mps_se,episode_yaw_velocity_rmse_radps_mean,episode_yaw_velocity_rmse_radps_se,action_rate_episode_penalty_mean,action_rate_episode_penalty_se
+cma_gait,cma_es_gait,,512,31415,1.0000,1.609,0.036,14.27,0.49,6.073,0.068,0.8025,0.057,1.531,0.07,1.27,0.016,0.9563,0.022,0.9506,0.028
+cma_linear,cma_es_linear,,512,31415,1.0000,1.053,0.01,8.266,0.13,4.965,0.046,0.346,0.018,1.102,0.027,1.414,0.018,0.8608,0.014,1.557,0.024
+fastsac_model_0001000,fastsac,4100096,512,31415,1.0000,3.08,0.14,34.57,1.7,6.794,0.057,2.072,0.2,3.956,0.23,1.052,0.017,0.7687,0.013,1.452,0.044
+fastsac_model_0002000,fastsac,8196096,512,31415,0.9180,8.703,0.26,116.4,3.7,8.387,0.059,6.753,0.41,12.49,0.49,0.9006,0.015,0.5644,0.011,4.245,0.21
+fastsac_model_0003000,fastsac,12292096,512,31415,0.9688,6.532,0.22,90.23,3.3,8.555,0.061,5.682,0.39,11.2,0.45,0.8872,0.015,0.537,0.01,4.011,0.16
+fastsac_model_0004000,fastsac,16388096,512,31415,0.9395,7.859,0.26,111.6,3.9,8.751,0.06,7.048,0.44,14.77,0.54,0.8441,0.014,0.4718,0.0091,5.766,0.23
+fastsac_model_0005000,fastsac,20484096,512,31415,0.6445,13.54,0.28,192.7,4.2,9.046,0.056,13.22,0.47,26.24,0.59,0.7658,0.012,0.4577,0.01,15.52,0.38
+fastsac_model_0006000,fastsac,24580096,512,31415,0.2070,18.32,0.17,271.4,2.8,9.287,0.045,20.93,0.49,37.01,0.4,0.6608,0.01,0.352,0.0061,18.55,0.26
+fastsac_model_0007000,fastsac,28676096,512,31415,0.2793,17.47,0.21,261.1,3.3,9.356,0.045,18.6,0.49,35.95,0.48,0.6868,0.011,0.3298,0.0063,14.76,0.25

@@ -1,0 +1,12 @@
+{
+ "n_envs": 1024,
+ "steps": 1000,
+ "policy_dt": 0.02,
+ "eval_wall_s": 50.835109896000176,
+ "fall_rate": 1.0,
+ "survival_s_mean": 1.0595703125,
+ "lin_vel_err_mps_median": 1.1177904605865479,
+ "lin_vel_err_mps_mean": 1.195542812347412,
+ "ang_vel_err_radps_median": 0.619245707988739,
+ "cmd_speed_mps_mean": 0.5990684032440186
+}
