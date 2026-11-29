@@ -1,0 +1,13 @@
+policy,arm,command_gain,loss,fell
+warp_11,fixed,1.2,0.2346032,0
+warp_11,fixed_high,1.6,0.2383538,0
+warp_11,identity,1,0.2388525,0
+warp_11,selected,1.2,0.2346032,0
+warp_22,fixed,1.2,0.3068044,0
+warp_22,fixed_high,1.6,0.3014469,0
+warp_22,identity,1,0.3177848,0
+warp_22,selected,1.6,0.3014469,0
+warp_33,fixed,1.2,0.288309,0
+warp_33,fixed_high,1.6,0.2929101,0
+warp_33,identity,1,0.2979724,0
+warp_33,selected,1.4,0.2952508,0

@@ -1,0 +1,41 @@
+kp_scale,search_seed,method,n,falls,mean_forward_m,mean_speed_err
+0.5,11,Nominal,10,10,0.98957,0.47811
+0.5,11,Randomized stiffness,10,10,0.97668,0.44424
+0.5,22,Nominal,10,10,0.99939,0.45511
+0.5,22,Randomized stiffness,10,10,0.97025,0.46425
+0.5,33,Nominal,10,10,1.00548,0.47843
+0.5,33,Randomized stiffness,10,10,1.06854,0.45475
+0.5,all,Nominal,30,30,0.99814,0.47055
+0.5,all,Randomized stiffness,30,30,1.00515,0.45441
+0.75,11,Nominal,10,10,1.39086,0.41656
+0.75,11,Randomized stiffness,10,8,3.02458,0.26596
+0.75,22,Nominal,10,10,2.1756,0.3378
+0.75,22,Randomized stiffness,10,10,1.93045,0.29049
+0.75,33,Nominal,10,10,1.39557,0.43774
+0.75,33,Randomized stiffness,10,10,4.74805,0.21907
+0.75,all,Nominal,30,30,1.65401,0.39737
+0.75,all,Randomized stiffness,30,28,3.23436,0.25851
+1.0,11,Nominal,10,0,4.66861,0.04783
+1.0,11,Randomized stiffness,10,0,4.30908,0.06994
+1.0,22,Nominal,10,0,4.75652,0.06378
+1.0,22,Randomized stiffness,10,1,4.26825,0.07923
+1.0,33,Nominal,10,0,4.56719,0.04543
+1.0,33,Randomized stiffness,10,0,4.61247,0.06033
+1.0,all,Nominal,30,0,4.66411,0.05235
+1.0,all,Randomized stiffness,30,1,4.3966,0.06983
+1.25,11,Nominal,10,0,4.63045,0.06177
+1.25,11,Randomized stiffness,10,0,3.30033,0.17382
+1.25,22,Nominal,10,10,-0.20408,0.55637
+1.25,22,Randomized stiffness,10,0,4.45569,0.06951
+1.25,33,Nominal,10,0,4.48807,0.05335
+1.25,33,Randomized stiffness,10,0,4.1687,0.08354
+1.25,all,Nominal,30,10,2.97148,0.22383
+1.25,all,Randomized stiffness,30,0,3.97491,0.10896
+1.5,11,Nominal,10,0,4.23828,0.09303
+1.5,11,Randomized stiffness,10,0,2.23742,0.2761
+1.5,22,Nominal,10,10,-0.26145,0.59709
+1.5,22,Randomized stiffness,10,0,4.52662,0.07401
+1.5,33,Nominal,10,0,4.02931,0.09746
+1.5,33,Randomized stiffness,10,9,-1.06689,0.65664
+1.5,all,Nominal,30,10,2.66871,0.26253
+1.5,all,Randomized stiffness,30,9,1.89905,0.33558

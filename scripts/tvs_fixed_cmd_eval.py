@@ -89,12 +89,19 @@ def evaluate_policy(self, max_eval_steps=None):
     cnt = torch.zeros(n, device=dev)
     lin_err = torch.zeros(n, device=dev); yaw_err = torch.zeros(n, device=dev)
     vel_sum = torch.zeros(n, 3, device=dev)
+    forward_velocity_sum = torch.zeros(n, device=dev)
+    horizon_error_sum = torch.zeros_like(forward_velocity_sum)
     max_cmd_dev = 0.0
     t0 = time.perf_counter()
     with torch.no_grad():
         for k in range(steps):
             cmd = base.command_manager.commands[:, :3].clone()
             max_cmd_dev = max(max_cmd_dev, float((cmd - cmd_fixed).abs().max()))
+            # Sample before stepping to avoid counting the post-fall reset state.
+            # Zero progress after a fall defines the common fixed-horizon denominator.
+            forward_v = torch.where(alive, get_base_lin_vel(base)[:, 0], 0.)
+            forward_velocity_sum += forward_v
+            horizon_error_sum += (forward_v - cmd[:, 0]).abs()
             obs, _, _, _ = self.env.step(act(self, base, obs))
             v = get_base_lin_vel(base)[:, :2]; w = get_base_ang_vel(base)[:, 2]
             a = alive.float()
@@ -116,6 +123,8 @@ def evaluate_policy(self, max_eval_steps=None):
         vel = (vel_sum[has] / c[has, None]).mean(0) if has.any() else torch.full((3,), float("nan"))
         res["groups"][name] = {
             "command": COMMANDS[name], "n": int(m.sum()),
+            "body_forward_travel_m_mean": float(forward_velocity_sum[m].mean() * dt),
+            "horizon_forward_mae_mps": float(horizon_error_sum[m].mean() / steps),
             "fall_rate": float((~alive[m]).float().mean()),
             "survival_s_mean": float((surv[m] * dt).mean()),
             "lin_vel_err_mps_median": float((lin_err[has] / c[has]).median()) if has.any() else float("nan"),

@@ -74,7 +74,7 @@ def fitness(job):
     return float(np.mean([o[0] for o in outs])), sum(o[1] for o in outs), outs[0][2]
 
 
-def cma_es(gens=40, lam=24, sigma=0.3, seed=0, init=None):
+def cma_es(gens=40, lam=24, sigma=0.3, seed=0, init=None, on_generation=None):
     """Plain (mu/mu_w, lambda)-CMA-ES (Hansen 2016 tutorial defaults)."""
     rng = np.random.default_rng(seed)
     n = N_GAIT
@@ -119,6 +119,8 @@ def cma_es(gens=40, lam=24, sigma=0.3, seed=0, init=None):
                      "physics_steps": int(steps_total), "wall_s": time.perf_counter() - t0,
                      "gen_best_forward_m": res[order[0]][2]["forward_m"], "gen_best_fell": res[order[0]][2]["fell"]}
             log.append(entry)
+            if on_generation is not None:
+                on_generation(g + 1, best, entry)
             print(json.dumps({k: (round(v, 3) if isinstance(v, float) else v) for k, v in entry.items()}), flush=True)
     return best, log
 

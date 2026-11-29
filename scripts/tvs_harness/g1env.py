@@ -8,6 +8,7 @@ Control rate is fixed at 50 Hz (CONTROL_DT = 0.02 s) regardless of the physics t
 """
 from __future__ import annotations
 
+import copy
 import os
 import time
 from collections import deque
@@ -61,14 +62,14 @@ class Episode:
 
 
 class G1Env:
-    def __init__(self, pert: Perturbation | None = None, v_cmd: float = 0.5, episode_s: float = 10.0, seed: int = 0):
+    def __init__(self, pert: Perturbation | None = None, v_cmd: float = 0.5, episode_s: float = 10.0, seed: int = 0, *, model_template=None):
         self.pert = pert or Perturbation()
         self.v_cmd = v_cmd
         self.episode_s = episode_s
         self.rng = np.random.default_rng(seed)
         if not os.path.exists(SCENE):
             raise FileNotFoundError(f"{SCENE} not found: set MENAGERIE_DIR to a mujoco_menagerie checkout")
-        self.m = mujoco.MjModel.from_xml_path(SCENE)
+        self.m = mujoco.MjModel.from_xml_path(SCENE) if model_template is None else copy.copy(model_template)
         self._apply_perturbation()
         self.d = mujoco.MjData(self.m)
         self.n_sub = max(1, int(round(CONTROL_DT / self.m.opt.timestep)))

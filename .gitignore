@@ -23,3 +23,12 @@ src/holosoma/holosoma/data/robots/converted_rank*/
 # other
 *.egg-info
 __pycache__
+
+# Nick's local presentation exports
+/docs/train_vs_search/nick_overnight/*.pdf
+/docs/train_vs_search/nick_overnight/*.pptx
+/docs/train_vs_search/nick_overnight/*.mp4
+/docs/train_vs_search/nick_overnight/speaker_notes.md
+/docs/train_vs_search/nick_overnight/walking.png
+/docs/train_vs_search/nick_stiffness/*.pdf
+/scripts/nick_study/slides.py
