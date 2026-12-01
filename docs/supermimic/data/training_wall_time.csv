@@ -1,0 +1,7 @@
+simulator,method,training_seed,simulator_steps,wall_clock_s,timing_scope
+isaac_gym,FastSAC,1,20484096,834.0864169597626,launcher_to_budget_log
+isaac_gym,SuperMimic,2,20480000,5315.436849117279,launcher_to_budget_log
+isaac_gym,SuperMimic,2,51200000,13255.311320292996,full_training_excluding_evaluation_pause
+mujoco_warp,FastSAC,2,20480000,1184.7264653080056,runner_entry_to_final_training_iteration
+mujoco_warp,SuperMimic UTD 0.4,2,20480000,5925.209118400002,runner_entry_to_final_training_iteration
+mujoco_warp,SuperMimic UTD 0.8,2,20480000,9528.055497071007,runner_entry_to_final_training_iteration
