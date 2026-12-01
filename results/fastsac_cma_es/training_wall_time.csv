@@ -1,0 +1,19 @@
+simulator,method,training_seed,simulator_steps,wall_clock_s,timing_scope
+mujoco_warp,FastSAC,1,29081600,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,1,59801600,1800,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,1,120832000,3600,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,2,30720000,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,2,61440000,1800,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,2,122060800,3600,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,3,29900800,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,3,60211200,1800,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,3,120012800,3600,since run start incl. startup and compilation; last logged point
+mujoco_warp,CMA-ES,1,50073600,900,since search start incl. startup and compilation; last finished generation
+mujoco_warp,CMA-ES,1,102297600,1800,since search start incl. startup and compilation; last finished generation
+mujoco_warp,CMA-ES,1,206131200,3600,since search start incl. startup and compilation; last finished generation
+mujoco_warp,CMA-ES,2,50380800,900,since search start incl. startup and compilation; last finished generation
+mujoco_warp,CMA-ES,2,102912000,1800,since search start incl. startup and compilation; last finished generation
+mujoco_warp,CMA-ES,2,207257600,3600,since search start incl. startup and compilation; last finished generation
+mujoco_warp,CMA-ES,3,50892800,900,since search start incl. startup and compilation; last finished generation
+mujoco_warp,CMA-ES,3,103116800,1800,since search start incl. startup and compilation; last finished generation
+mujoco_warp,CMA-ES,3,205926400,3600,since search start incl. startup and compilation; last finished generation

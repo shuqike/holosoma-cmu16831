@@ -1,0 +1,25 @@
+simulator,method,training_seed,simulator_steps,evaluation_case,episodes,mean_episode_return,mean_episode_duration_s,planar_velocity_rmse_mps,yaw_velocity_rmse_radps,fall_fraction,linear_velocity_episode_score,angular_velocity_episode_score,linear_velocity_tracking_reward,yaw_tracking_reward
+mujoco_warp,FastSAC,1,28676096,"15 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,282.4159,18.5503,0.6559,0.3499,0.1836,20.7918,36.6884,0.8317,1.1007
+mujoco_warp,CMA-ES,1,50073600,"15 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,12.5781,1.2564,1.3547,0.9121,1.0,0.5258,1.3892,0.021,0.0417
+mujoco_warp,FastSAC,1,57348096,"30 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,304.8936,19.9174,0.6093,0.2967,0.0098,24.0795,41.6543,0.9632,1.2496
+mujoco_warp,CMA-ES,1,102297600,"30 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,12.7023,1.2711,1.3472,0.9324,1.0,0.528,1.3929,0.0211,0.0418
+mujoco_warp,FastSAC,1,118788096,"60 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,315.8357,20.0,0.5822,0.2671,0.0,25.7457,42.843,1.0298,1.2853
+mujoco_warp,CMA-ES,1,206131200,"60 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,12.7344,1.2855,1.3348,0.9277,1.0,0.5531,1.3433,0.0221,0.0403
+mujoco_warp,FastSAC,1,120832000,"60 min controller; flat ground, otherwise training conditions",512,321.1732,20.0,0.5618,0.2325,0.0,26.6607,44.2021,1.0664,1.3261
+mujoco_warp,CMA-ES,1,206131200,"60 min controller; flat ground, otherwise training conditions",512,13.6896,1.3488,1.319,0.9144,1.0,0.5853,1.4168,0.0234,0.0425
+mujoco_warp,FastSAC,2,28676096,"15 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,270.6464,17.7954,0.6774,0.3568,0.2285,19.2297,35.8799,0.7692,1.0764
+mujoco_warp,CMA-ES,2,50380800,"15 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,13.2834,1.4503,1.2982,0.966,1.0,0.6987,1.4212,0.0279,0.0426
+mujoco_warp,FastSAC,2,61444096,"30 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,306.7699,19.7654,0.6148,0.2868,0.0273,23.4385,41.5157,0.9375,1.2455
+mujoco_warp,CMA-ES,2,102912000,"30 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,13.7935,1.5006,1.3075,0.9656,1.0,0.7056,1.4592,0.0282,0.0438
+mujoco_warp,FastSAC,2,118788096,"60 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,316.0754,19.9879,0.579,0.2582,0.002,25.7897,43.2161,1.0316,1.2965
+mujoco_warp,CMA-ES,2,207257600,"60 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,14.1499,1.5749,1.297,1.019,1.0,0.7912,1.4878,0.0316,0.0446
+mujoco_warp,FastSAC,2,122060800,"60 min controller; flat ground, otherwise training conditions",512,320.9333,20.0,0.5613,0.2282,0.0,26.5102,44.4493,1.0604,1.3335
+mujoco_warp,CMA-ES,2,207257600,"60 min controller; flat ground, otherwise training conditions",512,18.4153,1.9035,1.2551,1.0036,1.0,1.0721,1.8221,0.0429,0.0547
+mujoco_warp,FastSAC,3,28676096,"15 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,266.916,17.897,0.6286,0.3844,0.2461,21.6841,35.1482,0.8674,1.0544
+mujoco_warp,CMA-ES,3,50892800,"15 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,12.7496,1.2902,1.3365,0.9611,1.0,0.5322,1.3099,0.0213,0.0393
+mujoco_warp,FastSAC,3,57348096,"30 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,297.9918,19.1461,0.6155,0.3114,0.1035,23.3595,40.2064,0.9344,1.2062
+mujoco_warp,CMA-ES,3,103116800,"30 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,12.8387,1.305,1.3235,0.9663,1.0,0.5589,1.3037,0.0224,0.0391
+mujoco_warp,FastSAC,3,118788096,"60 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,310.8994,19.8096,0.6002,0.296,0.0352,24.7888,42.0412,0.9916,1.2612
+mujoco_warp,CMA-ES,3,205926400,"60 min controller; training conditions (rough terrain, pushes, noise, randomisation)",512,12.8395,1.3103,1.3303,0.9712,1.0,0.5494,1.3108,0.022,0.0393
+mujoco_warp,FastSAC,3,120012800,"60 min controller; flat ground, otherwise training conditions",512,319.6011,19.9737,0.5675,0.2499,0.0059,26.2501,43.8238,1.05,1.3147
+mujoco_warp,CMA-ES,3,205926400,"60 min controller; flat ground, otherwise training conditions",512,14.0488,1.3968,1.3162,0.9267,1.0,0.6018,1.4094,0.0241,0.0423
