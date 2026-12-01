@@ -2,8 +2,8 @@
 
 This branch compares FastSAC with FastSAC + actor-only simplicial embeddings
 (SEM) on the Unitree G1 29-DoF velocity-tracking task. It measures learning
-under matched wall-clock budgets using Holosoma revision `9c238cf8` and
-Isaac Gym Preview 4.
+under matched wall-clock budgets using Holosoma revision `9c238cf8`.
+Training supports Isaac Gym Preview 4, Isaac Sim, and MuJoCo Warp.
 
 ## References
 
@@ -48,7 +48,7 @@ not distinguish the actors.
 | Setting | Value |
 |---|---|
 | Task | G1 29-DoF commanded velocity tracking |
-| Simulator | Isaac Gym Preview 4, headless |
+| Simulator | `--simulator isaacgym` (default), `isaacsim`, or `mjwarp`; headless |
 | Parallel environments | 4,096 |
 | Terrain | Default mixed terrain, `scale_factor=1.0` |
 | Perturbations | Random pushes and domain randomization enabled |
@@ -57,10 +57,12 @@ not distinguish the actors.
 | Budget | Configurable with `--seconds`; default 900 seconds |
 | Timestamps | Configurable; run end is always included |
 | Logging | TensorBoard and files; W&B and video disabled |
-| Regular logging / checkpoints | Every 100 / 1,000 iterations |
+| Regular logging | Every 100 iterations |
+| Checkpoints | Every 60 seconds; configurable with `--checkpoint-interval-seconds` |
+| Additional iteration checkpoints | Disabled; optional `--save-interval` |
 | Timestamp window | Dense logging in the preceding 5 seconds, with PT/ONNX captures |
 | Execution | One GPU and one training process at a time |
-| Caches | Fresh Torch/Triton cache per run; shared simulator caches |
+| Caches | Fresh Torch/Triton/Warp compilation caches per run; shared asset caches |
 
 Keep hardware, dependencies, task settings, and capture schedules fixed
 across methods. Use matched seeds. The batch alternates which method runs
@@ -73,13 +75,15 @@ Final save/export and cleanup extend process duration.
 
 Timestamp records include actual capture times and eligibility. For a strict
 policy-at-budget comparison, use an eligible pre-target checkpoint. Boundary
-and final checkpoints can be late. Filenames identify iteration counters,
-not environment transitions.
+and final checkpoints can be late. PT/ONNX metadata and timestamp records
+include `environment_transitions`; filenames identify iteration counters.
+The 60-second schedule requests 15 checkpoints per 15 minutes, plus pre-target
+snapshots. Blocking startup or training can delay or merge requested captures.
 
 ## Environment setup
 
-Commands assume the repository root. Training uses Python 3.8 in `hsgym`.
-Plotting uses Python 3.11 and does not require Holosoma, Isaac Gym, or CUDA.
+Commands assume the repository root. Activate the environment for the chosen
+simulator. Plotting uses Python 3.11 and does not require a simulator or CUDA.
 
 ### Training
 
@@ -96,12 +100,27 @@ sudo apt-get update && sudo apt-get install -y tmux rsync git wget curl build-es
 set -o pipefail && bash scripts/setup_isaacgym.sh 2>&1 | tee setup-isaacgym.log
 ```
 
-The installer creates `hsgym` under `~/.holosoma_deps/miniconda3` and installs
-Isaac Gym Preview 4 and the repository. Source it in each training shell:
+The installer creates `hsgym` and installs Isaac Gym Preview 4 and the repository.
+Miniconda discovery checks `~/.holosoma_deps/miniconda3`, then `~/miniconda3`;
+`HOLOSOMA_CONDA_ROOT` overrides the location. Source it in each training shell:
 
 ```bash
 source scripts/source_isaacgym_setup.sh
 ```
+
+For MuJoCo Warp, use its separate Python 3.10 environment (`hsmujoco`):
+
+```bash
+set -o pipefail && bash scripts/setup_mujoco.sh 2>&1 | tee setup-mujoco.log
+```
+
+```bash
+source scripts/source_mujoco_setup.sh
+```
+
+For Isaac Sim, use `scripts/setup_isaacsim.sh` and
+`scripts/source_isaacsim_setup.sh` (`hssim`). MuJoCo Warp training uses an
+NVIDIA GPU; the CPU `mujoco` backend is not a parallel-training choice.
 
 Preserve dependency versions across runs. Save environment records with results:
 
@@ -158,6 +177,12 @@ For 30 minutes with captures at 15 and 30 minutes:
 bash scripts/run_matched_sem_seeds.sh --seconds 1800 --seeds 1 2 3 4 5 --timestamps-seconds 900 1800
 ```
 
+For MuJoCo Warp with one checkpoint per minute:
+
+```bash
+bash scripts/run_matched_sem_seeds.sh --simulator mjwarp --seconds 1800 --seeds 1 2 3 4 5 --timestamps-seconds 900 1800 --checkpoint-interval-seconds 60
+```
+
 Durations and timestamps are arbitrary positive seconds; timestamps must
 fall within the budget. Add `--status` to inspect completion without training.
 Keep the seed-list order stable across retries. Defaults are 900 seconds and
@@ -165,7 +190,7 @@ seeds 2–5; the commands above specify all seeds.
 
 The batch skips compatible completed runs, preserves failed attempts, and
 starts incomplete combinations from scratch. Checks include budget, schedule,
-logging settings, protocol, and training source fingerprint. Checkpoints omit
+simulator, checkpoint schedule, logging settings, protocol, and training source fingerprint. Checkpoints omit
 replay contents and full RNG state, so retries receive a fresh budget.
 The script stops on failure and prevents concurrent training.
 
@@ -175,7 +200,7 @@ A single run always creates a fresh attempt:
 python scripts/run_sem_experiment.py --variant sem --seed 1 --seconds 1800 --timestamps-seconds 900 1800
 ```
 
-Outputs default to `logs/sem_experiments/budget_<seconds>s/`.
+Outputs default to `logs/sem_experiments/<simulator>/budget_<seconds>s/`.
 Use `--output-root` to separate studies that share a budget.
 
 ### Sync
@@ -212,7 +237,8 @@ conda activate holosoma-plots && python scripts/plot_sem_comparison.py --budget 
 conda activate holosoma-plots && python scripts/plot_sem_comparison.py --budget 1800 --seeds 1 2 3 4 5 --timestamps-seconds 900 1800 --timestamp-max-lag-seconds 5
 ```
 
-Outputs go to `aws-results/budget_<budget>s/comparison/`. Use `--output` to
+Pass `--simulator mjwarp` to plot MuJoCo Warp results. The default is `isaacgym`.
+Outputs go to `aws-results/<simulator>/budget_<budget>s/comparison/`. Use `--output` to
 change that location and `--exclude-run DIRECTORY_NAME` to exclude an attempt.
 Plotting updates comparison files without changing checkpoints or run data.
 
@@ -235,6 +261,9 @@ not replace a dependency lock. Results and checkpoints are ignored by Git.
 The comparison directory contains wall-time and sample plots, paired
 differences, endpoint/AUC tables, timestamp summaries, sensitivity tables,
 raw diagnostics, and `selected_runs.json` with analysis settings.
+`checkpoint_inventory.csv` lists unique timestamp/scheduled captures with
+actual times, transition counts, and budget eligibility. Iteration-only
+checkpoints enabled with `--save-interval` are not listed in this manifest-based table.
 See [the results README](aws-results/README.md) for the directory layout.
 
 ## Metrics

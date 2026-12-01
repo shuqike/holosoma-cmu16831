@@ -31,7 +31,8 @@ class TimedExperimentRecorder:
     REQUIRED_SCALARS = ("Train/num_samples", "Train/mean_reward", "Train/mean_episode_length",
                         "Episode/rew_tracking_lin_vel", "Episode/rew_tracking_ang_vel")
 
-    def __init__(self, log_dir, started, budget, marks, window=5.0):
+    def __init__(self, log_dir, started, budget, marks, window=5.0, checkpoint_marks=None,
+                 protocol="timed-milestones-v2"):
         self.log_dir = Path(log_dir)
         self.started = started
         self.budget = budget
@@ -39,6 +40,11 @@ class TimedExperimentRecorder:
         self.window = window
         self.records = []
         self.pre_records = []
+        self.checkpoint_marks = sorted(set(checkpoint_marks or []))
+        if any(not math.isfinite(t) or not 0 < t <= budget for t in self.checkpoint_marks):
+            raise ValueError("Checkpoint timestamps must be within the run budget")
+        self.checkpoint_records = []
+        self.protocol = protocol
         self.latest = None
         self.latest_complete = None
         self.last_saved_step = None
@@ -56,7 +62,9 @@ class TimedExperimentRecorder:
         if (not math.isfinite(window) or window < 0 or not marks
                 or any(not math.isfinite(t) or not 0 < t <= budget for t in marks)):
             raise ValueError("Invalid timed experiment schedule")
-        return cls(log_dir, started, budget, marks, window)
+        checkpoint_marks = json.loads(os.environ.get("HOLOSOMA_CHECKPOINT_TIMESTAMPS_SECONDS", "[]"))
+        return cls(log_dir, started, budget, marks, window, checkpoint_marks,
+                   os.environ.get("HOLOSOMA_TIMED_PROTOCOL", "timed-milestones-v1"))
 
     def elapsed(self):
         return time.monotonic() - self.started
@@ -87,11 +95,18 @@ class TimedExperimentRecorder:
     def publish(self, finished=False):
         recorded = {r["requested_elapsed_s"] for r in self.records}
         document = {
-            "protocol": "timed-milestones-v1", "budget_s": self.budget,
+            "protocol": self.protocol, "budget_s": self.budget,
             "timestamps_s": self.marks, "dense_window_s": self.window,
             "finished": finished, "records": self.records,
             "pre_target_records": self.pre_records,
             "unreached_timestamps_s": [t for t in self.marks if t not in recorded],
+            "checkpoint_timestamps_s": self.checkpoint_marks,
+            "checkpoint_records": self.checkpoint_records,
+            "unreached_checkpoint_timestamps_s": [
+                t for t in self.checkpoint_marks
+                if t not in {r["requested_elapsed_s"] for r in self.checkpoint_records}
+            ],
+            "unique_scheduled_checkpoints": len({r["checkpoint"] for r in self.checkpoint_records}),
         }
         path = self.log_dir / "timestamps.json"
         temporary = path.with_name(path.name + ".tmp")
@@ -103,7 +118,9 @@ class TimedExperimentRecorder:
         due = self.due(elapsed)
         prepared = {r["requested_elapsed_s"] for r in self.pre_records}
         before = [t for t in self.marks if t not in prepared and t - self.window <= elapsed < t]
-        if not due and not before:
+        checkpoint_done = {r["requested_elapsed_s"] for r in self.checkpoint_records}
+        checkpoint_due = [t for t in self.checkpoint_marks if t not in checkpoint_done and elapsed >= t]
+        if not due and not before and not checkpoint_due:
             return False
         # Several marks crossed during a long blocking call share one actual
         # policy. We report that fact rather than inventing intermediate states.
@@ -116,7 +133,16 @@ class TimedExperimentRecorder:
             self.last_artifacts = {
                 "checkpoint": checkpoint.name, "onnx": onnx.name,
                 "checkpoint_elapsed_wall_time_s": metadata["elapsed_wall_time_s"],
+                "environment_transitions": metadata.get("environment_transitions"),
             }
+        for target in checkpoint_due:
+            snapshot_time = self.last_artifacts["checkpoint_elapsed_wall_time_s"]
+            self.checkpoint_records.append({
+                "requested_elapsed_s": target, "step": step, **self.last_artifacts,
+                "checkpoint_offset_s": snapshot_time - target,
+                "checkpoint_within_requested_time": snapshot_time <= target,
+                "within_wall_clock_budget": snapshot_time <= self.budget,
+            })
         # A single snapshot near the start of the dense window gives strict
         # budget evaluations a nearby pre-target policy when work is timely.
         for target in before:

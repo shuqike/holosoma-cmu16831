@@ -1,7 +1,7 @@
 """Plot matched FastSAC/SEM training runs without importing Holosoma or loading policies.
 
 Dependencies: numpy, matplotlib, tensorboard, PyYAML.
-Input is inferred from --budget under the repository's aws-results directory.
+Input is inferred from --simulator and --budget under aws-results.
 Only successful full runs are selected. Duplicate successful runs require explicit exclusion.
 All data are clipped to the training budget; aggregation never extrapolates outside observed data.
 """
@@ -27,10 +27,10 @@ import yaml
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
 try:
-    from .sem_experiment_utils import discover_results_root, timestamps
+    from .sem_experiment_utils import SIMULATORS, discover_results_root, recorded_simulator, timestamps
     from .sem_postprocessing import interval_mean, trailing_window
 except ImportError:
-    from sem_experiment_utils import discover_results_root, timestamps
+    from sem_experiment_utils import SIMULATORS, discover_results_root, recorded_simulator, timestamps
     from sem_postprocessing import interval_mean, trailing_window
 
 METHODS = ("baseline", "sem")
@@ -55,7 +55,16 @@ class Run:
     scalars: dict = None
 
 
-def read_run(path: Path, metadata: dict, budget: float) -> Run:
+def validate_simulator(config: dict, metadata: dict, simulator: str) -> None:
+    """Check backend identity in both provenance and the saved simulator config."""
+    saved = config["simulator"]["config"]
+    expected_name = "mujoco" if simulator == "mjwarp" else simulator
+    if (recorded_simulator(metadata) != simulator or saved["name"] != expected_name
+            or (simulator == "mjwarp" and saved.get("mujoco_backend") != "warp")):
+        raise ValueError("Simulator metadata/configuration does not match requested %s" % simulator)
+
+
+def read_run(path: Path, metadata: dict, budget: float, simulator: str = "isaacgym") -> Run:
     configs = list(path.rglob("holosoma_config.yaml"))
     if len(configs) != 1:
         raise ValueError(f"{path.name}: expected one synced training config; found {len(configs)}")
@@ -65,8 +74,9 @@ def read_run(path: Path, metadata: dict, budget: float) -> Run:
         raise ValueError(f"{path.name}: method label and saved SEM setting disagree")
     if config["training"]["seed"] != metadata["seed"] or config["training"]["checkpoint"] is not None:
         raise ValueError(f"{path.name}: seed mismatch or resumed training")
-    if config["training"]["num_envs"] != 4096 or config["simulator"]["config"]["name"] != "isaacgym":
-        raise ValueError(f"{path.name}: not the requested 4096-environment Isaac Gym experiment")
+    if config["training"]["num_envs"] != 4096:
+        raise ValueError(f"{path.name}: not the requested 4096-environment experiment")
+    validate_simulator(config, metadata, simulator)
     if not math.isclose(float(metadata["budget_s"]), budget, rel_tol=0, abs_tol=1e-6):
         raise ValueError(f"{path.name}: budget differs from requested {budget:g} seconds")
     if not list(configs[0].parent.glob("events.out.tfevents.*")):
@@ -122,12 +132,14 @@ def comparison_config(run: Run) -> dict:
     return config
 
 
-def select_runs(root: Path, seeds: list, excluded: list, budget: float) -> list:
+def select_runs(root: Path, seeds: list, excluded: list, budget: float, simulator: str = "isaacgym") -> list:
     selected = {}
     for meta_path in sorted(root.rglob("run.json")):
         if meta_path.parent.name in excluded:
             continue
         metadata = json.loads(meta_path.read_text())
+        if recorded_simulator(metadata) != simulator:
+            continue
         if not math.isclose(float(metadata.get("budget_s", 0)), budget, rel_tol=0, abs_tol=1e-6):
             continue
         if metadata.get("smoke_test", True) or metadata.get("variant") not in METHODS:
@@ -143,7 +155,7 @@ def select_runs(root: Path, seeds: list, excluded: list, budget: float) -> list:
                 f"Duplicate successful runs for {key}: {selected[key].path.name}, {meta_path.parent.name}. "
                 "Use --exclude-run DIRECTORY_NAME to make an explicit selection."
             )
-        selected[key] = read_run(meta_path.parent, metadata, budget)
+        selected[key] = read_run(meta_path.parent, metadata, budget, simulator)
     missing = [(method, seed) for method in METHODS for seed in seeds if (method, seed) not in selected]
     if missing:
         raise ValueError(f"Missing successful full runs: {missing}. Wait for sync, or explicitly request fewer --seeds.")
@@ -153,7 +165,9 @@ def select_runs(root: Path, seeds: list, excluded: list, budget: float) -> list:
         if comparison_config(run) != reference:
             raise ValueError(f"{run.path.name}: saved task/optimizer configuration differs across runs")
         for key in ("base_revision", "python", "torch_compile_cache", "simulator_cache", "simulator",
-                    "protocol", "timestamps_s", "timestamp_window_s", "logging_interval"):
+                    "protocol", "timestamps_s", "timestamp_window_s", "logging_interval",
+                    "checkpoint_interval_s", "checkpoint_timestamps_s", "save_interval",
+                    "warp_compile_cache", "package_versions"):
             if run.metadata.get(key) != runs[0].metadata.get(key):
                 raise ValueError(f"{run.path.name}: run metadata differs for {key}")
         if run.metadata.get("training_source_sha256") != runs[0].metadata.get("training_source_sha256"):
@@ -436,6 +450,8 @@ def make_timestamp_tables(runs, seeds, output, marks, max_lag, resamples,
                 pre_target_onnx=pre_record["onnx"] if pre_record is not None else "",
                 pre_target_elapsed_s=pre_record["checkpoint_elapsed_wall_time_s"] if pre_record is not None else float("nan"),
                 pre_target_within_requested_time=pre_record["checkpoint_within_requested_time"] if pre_record is not None else "",
+                environment_transitions=record.get("environment_transitions", "") if record is not None else "",
+                pre_target_environment_transitions=pre_record.get("environment_transitions", "") if pre_record is not None else "",
             ))
     write_csv(output / "timestamp_metrics.csv", [r for r in observations if r["window_s"] == window])
     write_csv(output / "timestamp_summary.csv", [r for r in summaries if r["window_s"] == window])
@@ -451,12 +467,44 @@ def make_timestamp_tables(runs, seeds, output, marks, max_lag, resamples,
         print("Some primary windows have insufficient support; see timestamp_metrics.csv. No incomplete aggregate was estimated.", file=sys.stderr)
 
 
+def write_checkpoint_inventory(runs, output):
+    """List unique manifest-backed captures with explicit transition counts."""
+    rows = []
+    for run in runs:
+        manifests = list(run.path.rglob("timestamps.json"))
+        if len(manifests) != 1:
+            continue
+        manifest = json.loads(manifests[0].read_text())
+        by_file = {}
+        for key, kind in (("checkpoint_records", "scheduled"), ("pre_target_records", "pre_target"),
+                          ("records", "boundary")):
+            for record in manifest.get(key, []):
+                name = record["checkpoint"]
+                item = by_file.setdefault(name, dict(record=record, kinds=set(), targets=set()))
+                item["kinds"].add(kind)
+                item["targets"].add(record["requested_elapsed_s"])
+        for name, item in by_file.items():
+            record = item["record"]
+            elapsed = record["checkpoint_elapsed_wall_time_s"]
+            rows.append(dict(
+                run=run.path.name, simulator=recorded_simulator(run.metadata),
+                method=run.metadata["variant"], seed=run.metadata["seed"], checkpoint=name,
+                onnx=record["onnx"], checkpoint_path=str(manifests[0].parent / name),
+                step=record["step"], environment_transitions=record.get("environment_transitions", ""),
+                elapsed_s=elapsed, within_budget=elapsed <= run.metadata["budget_s"],
+                capture_kinds=";".join(sorted(item["kinds"])),
+                requested_timestamps_s=json.dumps(sorted(item["targets"])),
+            ))
+    write_csv(output / "checkpoint_inventory.csv", rows)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--simulator", choices=SIMULATORS, default="isaacgym")
     parser.add_argument("--seeds", nargs="+", type=int, default=[1, 2, 3, 4, 5])
     parser.add_argument("--budget", type=float, default=900,
-                        help="Run duration in seconds; selects aws-results/budget_<budget>s (default: 900)")
+                        help="Run duration in seconds; selects the simulator's budget folder (default: 900)")
     parser.add_argument("--timestamps-seconds", type=float, nargs="+")
     parser.add_argument("--timestamp-max-lag-seconds", type=float, default=30.0,
                         help="Maximum age of an actual observation at a requested timestamp")
@@ -486,10 +534,10 @@ def main() -> None:
     try:
         marks = timestamps(args.budget, args.timestamps_seconds)
         results_root = Path(__file__).resolve().parents[1] / "aws-results"
-        input_dir = discover_results_root(results_root, args.budget, seeds, args.exclude_run)
+        input_dir = discover_results_root(results_root, args.budget, seeds, args.exclude_run, args.simulator)
         args.output = args.output or input_dir / "comparison"
         print(f"Using results: {input_dir.resolve()}")
-        runs = select_runs(input_dir, seeds, args.exclude_run, args.budget)
+        runs = select_runs(input_dir, seeds, args.exclude_run, args.budget, args.simulator)
         if len(seeds) < 5:
             print("Exploratory comparison: fewer than five matched seeds.", file=sys.stderr)
         args.output.mkdir(parents=True, exist_ok=True)
@@ -504,6 +552,7 @@ def main() -> None:
             args.summary_window_seconds, args.sensitivity_windows_seconds,
             args.min_window_coverage, args.max_interpolation_gap_seconds,
         )
+        write_checkpoint_inventory(runs, args.output)
         raw_rows = []
         for run in runs:
             for metric, values in run.series.items():
@@ -525,6 +574,7 @@ def main() -> None:
         write_csv(args.output / "all_metrics.csv", all_rows)
         manifest = {
             "seeds": seeds, "budget_s": args.budget, "bootstrap_samples": args.bootstrap_samples,
+            "simulator_key": args.simulator,
             "bootstrap_rng_seed": 0, "runs": [dict(path=str(run.path.resolve()), **run.metadata) for run in runs],
             "timestamps_s": marks, "timestamp_max_lag_s": args.timestamp_max_lag_seconds,
             "input_directory": str(input_dir.resolve()),

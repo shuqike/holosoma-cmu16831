@@ -669,6 +669,9 @@ class FastSACAgent(BaseAlgo):
         collected_rollouts = last_logged_rollouts = 0
         budget_reached_elapsed = None
         if timed_recorder is not None:
+            if self.global_step != 0:
+                raise ValueError("Timed experiments require fresh training, without a resumed checkpoint")
+            self._timed_environment_transitions = 0
             timed_recorder.publish()
         if args.compile:
             update_main = torch.compile(self._update_main)
@@ -750,6 +753,8 @@ class FastSACAgent(BaseAlgo):
 
                 rb.extend(transition)
                 collected_rollouts += 1
+                if timed_recorder is not None:
+                    self._timed_environment_transitions = collected_rollouts * env.num_envs
 
             # NOTE: args.batch_size is the global batch size
             batch_size = max(args.batch_size // env.num_envs // self.gpu_world_size, 1)
@@ -889,6 +894,8 @@ class FastSACAgent(BaseAlgo):
                             "budget_s": budget,
                             "overrun_s": max(0.0, elapsed - budget),
                             "global_step": self.global_step,
+                            "environment_transitions": self._timed_environment_transitions
+                            if timed_recorder is not None else None,
                             "stop_reason": "wall_clock_budget" if elapsed >= budget else "iteration_limit",
                         },
                         timing_file,
@@ -900,6 +907,12 @@ class FastSACAgent(BaseAlgo):
                 timed_recorder.publish(finished=True)
             self.writer.flush()
         pbar.close()
+
+    def _checkpoint_metadata(self, iteration: int | None = None) -> dict:
+        metadata = super()._checkpoint_metadata(iteration=iteration)
+        if hasattr(self, "_timed_environment_transitions"):
+            metadata["environment_transitions"] = self._timed_environment_transitions
+        return metadata
 
     def save(self, path: str) -> dict:  # type: ignore[override]
         env_state = self._collect_env_state()

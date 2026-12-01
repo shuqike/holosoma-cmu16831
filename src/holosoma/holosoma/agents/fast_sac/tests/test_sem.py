@@ -124,6 +124,21 @@ def test_timed_diagnostics_reject_vector_tensors(tmp_path: Path) -> None:
         recorder.observe(1, 1, {"Env/vector": torch.ones(2)})
 
 
+def test_checkpoint_metadata_uses_actual_collected_transitions() -> None:
+    from types import SimpleNamespace
+
+    from holosoma.agents.fast_sac.fast_sac_agent import FastSACAgent
+
+    agent = object.__new__(FastSACAgent)
+    agent._experiment_config = SimpleNamespace(to_serializable_dict=lambda: {})
+    agent._wandb_run_path = None
+    agent._timed_environment_transitions = 4096 * 111
+    metadata = agent._checkpoint_metadata(iteration=110)
+    assert metadata["environment_transitions"] == 454656
+    # A loop-top stop can increment the counter without collecting a rollout.
+    assert agent._checkpoint_metadata(iteration=111)["environment_transitions"] == 454656
+
+
 def test_sem_onnx_actions_match_pytorch(tmp_path: Path) -> None:
     pytest.importorskip("onnx")
     ort = pytest.importorskip("onnxruntime")

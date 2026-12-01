@@ -9,7 +9,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts.sem_experiment_utils import DEFAULT_ITERATIONS, PROTOCOL, discover_results_root, timestamps
+from scripts.sem_experiment_utils import (
+    DEFAULT_ITERATIONS, PROTOCOL, checkpoint_timestamps, default_output_root,
+    discover_results_root, recorded_simulator, timestamps,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location(
@@ -44,7 +47,8 @@ def custom_result(root, study, run, budget=1800, seed=1):
     path = root / study / run
     path.mkdir(parents=True)
     (path / "run.json").write_text(json.dumps(dict(
-        budget_s=budget, seed=seed, variant="baseline", smoke_test=False, status="finished", return_code=0)))
+        budget_s=budget, seed=seed, variant="baseline", smoke_test=False, status="finished", return_code=0,
+        simulator="Isaac Gym Preview 4")))
     return path
 
 
@@ -176,7 +180,7 @@ def test_invalid_diagnostics_do_not_leave_partial_observations(tmp_path, value):
     assert recorder.latest is None
 
 
-def batch_classifier(tmp_path):
+def batch_classifier(tmp_path, simulator="isaacgym", interval=60):
     # The batch stays a shell entry point. Load only its pure classification
     # functions, without executing its activation, process checks, or launches.
     text = (ROOT / "scripts/run_matched_sem_seeds.sh").read_text()
@@ -186,8 +190,10 @@ def batch_classifier(tmp_path):
                  and node.name in ("argument", "classify")]
     context = dict(json=json, math=math, RESULTS=tmp_path, PROTOCOL=PROTOCOL,
                    MARKS=[900, 1800], TRAINING_SOURCE="same-source",
+                   CHECKPOINT_MARKS=checkpoint_timestamps(1800, interval), recorded_simulator=recorded_simulator,
                    ARGS=SimpleNamespace(seconds=1800, iterations=DEFAULT_ITERATIONS,
-                                        logging_interval=100, timestamp_window_seconds=5))
+                                        logging_interval=100, timestamp_window_seconds=5,
+                                        simulator=simulator, checkpoint_interval_seconds=interval, save_interval=0))
     exec(compile(ast.Module(body=functions, type_ignores=[]), "batch-classifier", "exec"), context)
     return context["classify"]
 
@@ -200,11 +206,14 @@ def full_run(tmp_path):
                     protocol=PROTOCOL, timestamps_s=[900, 1800], timestamp_window_s=5,
                     training_source_sha256="same-source", base_revision="9c238cf8",
                     simulator="Isaac Gym Preview 4", torch_compile_cache="cold", simulator_cache="shared",
+                    checkpoint_interval_s=60, checkpoint_timestamps_s=checkpoint_timestamps(1800),
+                    save_interval=0, warp_compile_cache="cold",
                     status="finished", return_code=0,
                     command=["exp:g1-29dof-fast-sac", "simulator:isaacgym",
                              "--training.num-envs", "4096", "--training.seed", "1",
                              "--terrain.terrain-term.scale-factor", "1.0",
                              "--algo.config.num-learning-iterations", str(DEFAULT_ITERATIONS),
+                             "--algo.config.save-interval", "0",
                              "--algo.config.logging-interval", "100"])
     (run / "run.json").write_text(json.dumps(metadata))
     (train / "timing.json").write_text(json.dumps(dict(
@@ -215,7 +224,11 @@ def full_run(tmp_path):
     records = [dict(requested_elapsed_s=t, observation_available=True,
                     checkpoint="model_0009999.pt", onnx="model_0009999.onnx") for t in (900, 1800)]
     (train / "timestamps.json").write_text(json.dumps(dict(
-        finished=True, timestamps_s=[900, 1800], records=records)))
+        finished=True, protocol=PROTOCOL, timestamps_s=[900, 1800], records=records,
+        checkpoint_timestamps_s=checkpoint_timestamps(1800),
+        checkpoint_records=[dict(requested_elapsed_s=t, environment_transitions=40960000,
+                                 checkpoint="model_0009999.pt", onnx="model_0009999.onnx")
+                            for t in checkpoint_timestamps(1800)])))
     return run, train, metadata
 
 
@@ -238,3 +251,146 @@ def test_batch_does_not_reuse_different_source_or_schedule(tmp_path):
     metadata["training_source_sha256"] = "different-source"
     (run / "run.json").write_text(json.dumps(metadata))
     assert batch_classifier(tmp_path)(1, "baseline") == ([], [])
+
+
+def test_checkpoint_density_scales_with_duration_and_spacing():
+    assert checkpoint_timestamps(900) == list(range(60, 901, 60))
+    assert len(checkpoint_timestamps(1800)) == 30
+    assert len(checkpoint_timestamps(900, 90)) == 10
+    assert len(checkpoint_timestamps(900, 45)) == 20
+    assert checkpoint_timestamps(125, 60) == [60, 120, 125]
+    assert checkpoint_timestamps(30, 60) == [30]
+
+
+@pytest.mark.parametrize("interval", [0, -1, math.nan, math.inf, 0.00001])
+def test_invalid_or_excessive_checkpoint_schedule(interval):
+    with pytest.raises(ValueError):
+        checkpoint_timestamps(900, interval)
+
+
+def test_simulator_paths_and_metadata_identity():
+    assert default_output_root(1800, "mjwarp") == Path("logs/sem_experiments/mjwarp/budget_1800s")
+    assert default_output_root(900, "isaacsim") == Path("logs/sem_experiments/isaacsim/budget_900s")
+    assert recorded_simulator({"simulator": "Isaac Gym Preview 4"}) == "isaacgym"
+    assert recorded_simulator({"simulator_key": "mjwarp"}) == "mjwarp"
+
+
+def test_simulator_discovery_does_not_reuse_another_backend(tmp_path):
+    (tmp_path / "budget_1800s").mkdir()
+    with pytest.raises(ValueError, match="No matching results"):
+        discover_results_root(tmp_path, 1800, [1], simulator="mjwarp")
+    expected = tmp_path / "mjwarp/budget_1800s"
+    expected.mkdir(parents=True)
+    assert discover_results_root(tmp_path, 1800, [1], simulator="mjwarp") == expected
+    assert discover_results_root(tmp_path, 1800, [1]) == tmp_path / "budget_1800s"
+
+
+def test_custom_discovery_checks_simulator_metadata(tmp_path):
+    path = custom_result(tmp_path, "warp_study", "a")
+    record = json.loads((path / "run.json").read_text())
+    record["simulator_key"] = "mjwarp"
+    (path / "run.json").write_text(json.dumps(record))
+    assert discover_results_root(tmp_path, 1800, [1], simulator="mjwarp") == path.parent
+    with pytest.raises(ValueError, match="No matching results"):
+        discover_results_root(tmp_path, 1800, [1], simulator="isaacgym")
+
+
+def test_regular_captures_record_counts_and_share_boundary_artifacts(tmp_path, monkeypatch):
+    clock = [60.1]
+    monkeypatch.setattr(recorder_module.time, "monotonic", lambda: clock[0])
+    recorder = recorder_module.TimedExperimentRecorder(
+        tmp_path, 0, 900, [900], checkpoint_marks=checkpoint_timestamps(900))
+    calls = []
+
+    def save(path):
+        calls.append(path)
+        return dict(elapsed_wall_time_s=clock[0], environment_transitions=123456)
+
+    assert recorder.capture_due(100, save, lambda path: None)
+    assert recorder.checkpoint_records[0]["requested_elapsed_s"] == 60
+    assert recorder.checkpoint_records[0]["environment_transitions"] == 123456
+    assert not recorder.capture_due(101, save, lambda path: None)
+    clock[0] = 900.1
+    assert recorder.capture_due(200, save, lambda path: None)
+    assert len(calls) == 2  # Missing targets share the actually available policy.
+    assert recorder.records[0]["checkpoint"] == recorder.checkpoint_records[-1]["checkpoint"]
+    assert not recorder.checkpoint_records[-1]["within_wall_clock_budget"]
+    recorder.publish(finished=True)
+    manifest = json.loads((tmp_path / "timestamps.json").read_text())
+    assert manifest["unreached_checkpoint_timestamps_s"] == []
+    assert manifest["unique_scheduled_checkpoints"] == 2
+
+
+def test_regular_cadence_produces_fifteen_distinct_policies(tmp_path, monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(recorder_module.time, "monotonic", lambda: clock[0])
+    recorder = recorder_module.TimedExperimentRecorder(
+        tmp_path, 0, 900, [900], checkpoint_marks=checkpoint_timestamps(900))
+    calls = []
+    for index, target in enumerate(checkpoint_timestamps(900), 1):
+        clock[0] = target + .01
+        def save(path):
+            calls.append(path)
+            return dict(elapsed_wall_time_s=clock[0], environment_transitions=index * 4096)
+        recorder.capture_due(index, save, lambda path: None)
+    assert len(calls) == 15
+    assert len(set(calls)) == 15
+    assert recorder.records[0]["checkpoint"] == recorder.checkpoint_records[-1]["checkpoint"]
+
+
+def test_batch_rejects_other_backend_or_checkpoint_cadence(tmp_path):
+    full_run(tmp_path)
+    assert batch_classifier(tmp_path, simulator="mjwarp")(1, "baseline") == ([], [])
+    assert batch_classifier(tmp_path, interval=90)(1, "baseline") == ([], [])
+
+
+def test_batch_retries_missing_scheduled_checkpoint(tmp_path):
+    _, train, _ = full_run(tmp_path)
+    manifest_path = train / "timestamps.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["checkpoint_records"].pop(0)
+    manifest_path.write_text(json.dumps(manifest))
+    complete, unfinished = batch_classifier(tmp_path)(1, "baseline")
+    assert not complete and unfinished
+
+
+def test_batch_accepts_mjwarp_with_matching_provenance(tmp_path):
+    run, _, metadata = full_run(tmp_path)
+    metadata.update(simulator_key="mjwarp", simulator="MuJoCo Warp")
+    metadata["command"][1] = "simulator:mjwarp"
+    (run / "run.json").write_text(json.dumps(metadata))
+    complete, unfinished = batch_classifier(tmp_path, simulator="mjwarp")(1, "baseline")
+    assert complete == [run.name] and not unfinished
+
+
+@pytest.mark.parametrize("simulator,label", [
+    ("isaacgym", "Isaac Gym Preview 4"), ("isaacsim", "Isaac Sim"), ("mjwarp", "MuJoCo Warp"),
+])
+def test_launcher_passes_backend_schedule_and_isolated_caches(tmp_path, monkeypatch, simulator, label):
+    import sys
+    from scripts import run_sem_experiment as launcher
+
+    launched = []
+    def run(command, **kwargs):
+        output = "9c238cf8\n" if kwargs.get("text") else b"source snapshot"
+        return SimpleNamespace(returncode=0, stdout=output, stderr="")
+    def popen(command, **kwargs):
+        launched.append((command, kwargs["env"]))
+        return SimpleNamespace(wait=lambda: 0)
+    monkeypatch.setattr(launcher.subprocess, "run", run)
+    monkeypatch.setattr(launcher.subprocess, "Popen", popen)
+    monkeypatch.setattr(launcher.importlib.metadata, "version", lambda name: "test-version")
+    monkeypatch.setattr(sys, "argv", ["run_sem_experiment.py", "--simulator", simulator,
+                                    "--seconds", "125", "--output-root", str(tmp_path)])
+    assert launcher.main() == 0
+    path = next(tmp_path.glob("*/run.json"))
+    metadata = json.loads(path.read_text())
+    assert metadata["simulator_key"] == simulator and metadata["simulator"] == label
+    assert metadata["checkpoint_timestamps_s"] == [60, 120, 125]
+    assert metadata["save_interval"] == 0
+    command, env = launched[0]
+    assert "simulator:" + simulator in command
+    assert command[command.index("--algo.config.save-interval") + 1] == "0"
+    assert json.loads(env["HOLOSOMA_CHECKPOINT_TIMESTAMPS_SECONDS"]) == [60, 120, 125]
+    assert env["WARP_CACHE_PATH"] == str(path.parent / ".cache/warp")
+    assert metadata["package_versions"]["torch"] == "test-version"

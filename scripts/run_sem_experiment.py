@@ -1,12 +1,13 @@
 """Launch a single-GPU FastSAC experiment with startup-inclusive timing and local logs.
 
-Run with the activated Holosoma Isaac Gym Preview 4 environment (hsgym).
+Run with the activated environment for the selected training simulator.
 No simulator imports occur here.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
 import math
 import os
@@ -20,17 +21,20 @@ from pathlib import Path
 
 try:
     from .sem_experiment_utils import (
-        DEFAULT_ITERATIONS, PROTOCOL, atomic_json, default_output_root, timestamps, training_source_fingerprint,
+        DEFAULT_CHECKPOINT_INTERVAL, DEFAULT_ITERATIONS, PROTOCOL, SIMULATORS, atomic_json,
+        checkpoint_timestamps, default_output_root, timestamps, training_source_fingerprint,
     )
 except ImportError:
     from sem_experiment_utils import (
-        DEFAULT_ITERATIONS, PROTOCOL, atomic_json, default_output_root, timestamps, training_source_fingerprint,
+        DEFAULT_CHECKPOINT_INTERVAL, DEFAULT_ITERATIONS, PROTOCOL, SIMULATORS, atomic_json,
+        checkpoint_timestamps, default_output_root, timestamps, training_source_fingerprint,
     )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--variant", choices=("sem", "baseline"), default="sem")
+    parser.add_argument("--simulator", choices=SIMULATORS, default="isaacgym")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--seconds", type=float, default=900)
     parser.add_argument("--num-envs", type=int, default=4096)
@@ -41,6 +45,10 @@ def main() -> int:
     parser.add_argument("--timestamp-window-seconds", type=float, default=5.0,
                         help="Log every completed iteration in this window before each mark")
     parser.add_argument("--logging-interval", type=int, default=100)
+    parser.add_argument("--checkpoint-interval-seconds", type=float, default=DEFAULT_CHECKPOINT_INTERVAL,
+                        help="Wall-clock checkpoint spacing; 60 seconds gives 15 targets per 15 minutes")
+    parser.add_argument("--save-interval", type=int, default=0,
+                        help="Optional additional iteration-based saves; disabled by default")
     parser.add_argument("--smoke-test", action="store_true")
     parser.add_argument("--no-compile", action="store_true")
     parser.add_argument("--output-root", type=Path)
@@ -49,13 +57,16 @@ def main() -> int:
         parser.error("--seconds must be finite and positive")
     if args.num_envs <= 0 or args.iterations <= 0 or args.logging_interval <= 0:
         parser.error("--num-envs, --iterations, and --logging-interval must be positive")
+    if args.save_interval < 0:
+        parser.error("--save-interval must be nonnegative")
     if not math.isfinite(args.timestamp_window_seconds) or args.timestamp_window_seconds < 0:
         parser.error("--timestamp-window-seconds must be finite and nonnegative")
     try:
         marks = timestamps(args.seconds, args.timestamps_seconds)
+        checkpoint_marks = checkpoint_timestamps(args.seconds, args.checkpoint_interval_seconds)
     except ValueError as error:
         parser.error(str(error))
-    args.output_root = args.output_root or default_output_root(args.seconds)
+    args.output_root = args.output_root or default_output_root(args.seconds, args.simulator)
     if int(os.environ.get("WORLD_SIZE", "1")) != 1:
         parser.error("Run one experiment on one GPU; do not launch with torchrun")
 
@@ -65,22 +76,23 @@ def main() -> int:
     ).stdout.strip()
     ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", base_revision, "HEAD"], cwd=repo)
     if ancestor.returncode != 0:
-        parser.error("The experiment must be based on teammate revision 9c238cf8")
-    if not (repo / "scripts/setup_isaacgym.sh").is_file():
-        parser.error("This checkout does not contain the required Isaac Gym backend")
+        parser.error("The experiment must be based on revision 9c238cf8")
+    setup = "mujoco" if args.simulator == "mjwarp" else args.simulator
+    if not (repo / ("scripts/setup_%s.sh" % setup)).is_file():
+        parser.error("This checkout does not contain the requested simulator setup")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
     run_dir = (args.output_root / f"{stamp}_{args.variant}_seed{args.seed}").resolve()
     run_dir.mkdir(parents=True, exist_ok=False)
     preset = "g1-29dof-fast-sac-sem" if args.variant == "sem" else "g1-29dof-fast-sac"
     command = [
         sys.executable, "-u", str(repo / "src/holosoma/holosoma/train_agent.py"),
-        f"exp:{preset}", "simulator:isaacgym", "logger:disabled",
+        f"exp:{preset}", f"simulator:{args.simulator}", "logger:disabled",
         "--logger.base-dir", str(run_dir / "training"),
         "--training.seed", str(args.seed), "--training.num-envs", str(args.num_envs),
         "--training.project", "cmu16831-sem", "--training.name", f"{args.variant}_seed{args.seed}",
         "--terrain.terrain-term.scale-factor", "1.0",
         "--algo.config.num-learning-iterations", str(args.iterations),
-        "--algo.config.save-interval", "1000", "--algo.config.logging-interval", str(args.logging_interval),
+        "--algo.config.save-interval", str(args.save_interval), "--algo.config.logging-interval", str(args.logging_interval),
     ]
     if args.no_compile:
         # 9c238cf8 uses tyro.conf.FlagConversionOff: booleans require an explicit value.
@@ -111,16 +123,28 @@ def main() -> int:
     # Every run starts with a fresh Torch/Triton cache; simulator caches remain shared.
     env["TORCHINDUCTOR_CACHE_DIR"] = str(run_dir / ".cache/torchinductor")
     env["TRITON_CACHE_DIR"] = str(run_dir / ".cache/triton")
+    # Control Warp compilation independently of the shared simulator/asset caches.
+    env["WARP_CACHE_PATH"] = str(run_dir / ".cache/warp")
+    packages = {}
+    for name in ("torch", "numpy", "tensordict", "mujoco", "mujoco-warp", "warp-lang"):
+        try:
+            packages[name] = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            pass
     metadata = {
         "revision": revision.stdout.strip(), "variant": args.variant, "seed": args.seed,
-        "base_revision": base_revision, "simulator": "Isaac Gym Preview 4",
+        "base_revision": base_revision, "simulator": SIMULATORS[args.simulator],
+        "simulator_key": args.simulator, "package_versions": packages,
         "budget_s": args.seconds, "command": command, "python": sys.version,
         "torch_compile_cache": "cold", "simulator_cache": "shared",
+        "warp_compile_cache": "cold",
         "smoke_test": args.smoke_test or args.num_envs != 4096 or args.no_compile,
         "protocol": PROTOCOL, "timestamps_s": marks,
         "training_source_sha256": training_source_fingerprint(repo),
         "timestamp_window_s": args.timestamp_window_seconds,
         "logging_interval": args.logging_interval, "iteration_limit": args.iterations,
+        "checkpoint_interval_s": args.checkpoint_interval_seconds,
+        "checkpoint_timestamps_s": checkpoint_marks, "save_interval": args.save_interval,
         "timing": "training interpreter launch through cooperative stop; cleanup/export timed separately by duration",
         "status": "running",
     }
@@ -132,6 +156,8 @@ def main() -> int:
     env["HOLOSOMA_RUN_BUDGET_SECONDS"] = str(args.seconds)
     env["HOLOSOMA_TIMESTAMPS_SECONDS"] = json.dumps(marks)
     env["HOLOSOMA_TIMESTAMP_WINDOW_SECONDS"] = str(args.timestamp_window_seconds)
+    env["HOLOSOMA_CHECKPOINT_TIMESTAMPS_SECONDS"] = json.dumps(checkpoint_marks)
+    env["HOLOSOMA_TIMED_PROTOCOL"] = PROTOCOL
     atomic_json(run_dir / "run.json", metadata)
     with (run_dir / "console.log").open("w") as log:
         process = subprocess.Popen(command, cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT)

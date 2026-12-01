@@ -5,7 +5,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from scripts.plot_sem_comparison import Run, align, at_or_before, comparison_config, estimate, make_timestamp_tables, rolling_runs
+from scripts.plot_sem_comparison import (
+    Run, align, at_or_before, comparison_config, estimate, make_timestamp_tables,
+    rolling_runs, select_runs, validate_simulator, write_checkpoint_inventory,
+)
 
 
 def make_run(method, seed, start, end):
@@ -114,3 +117,65 @@ def test_rolling_curves_preserve_internal_unsupported_gaps():
     assert np.isnan(curve[curve[:, 1] == 200, 3]).all()
     assert curve[curve[:, 1] == 260, 3][0] == 1
     assert next(r for r in records if r["elapsed_s"] == 200)["status"] == "interpolation_gap"
+
+
+@pytest.mark.parametrize("simulator,name,backend", [
+    ("isaacgym", "isaacgym", "classic"),
+    ("isaacsim", "isaacsim", "classic"),
+    ("mjwarp", "mujoco", "warp"),
+])
+def test_simulator_validation_accepts_matching_saved_backend(simulator, name, backend):
+    config = {"simulator": {"config": {"name": name, "mujoco_backend": backend}}}
+    validate_simulator(config, {"simulator_key": simulator}, simulator)
+
+
+def test_mjwarp_validation_rejects_cpu_backend_and_wrong_provenance():
+    config = {"simulator": {"config": {"name": "mujoco", "mujoco_backend": "classic"}}}
+    with pytest.raises(ValueError, match="Simulator"):
+        validate_simulator(config, {"simulator_key": "mjwarp"}, "mjwarp")
+    config["simulator"]["config"]["mujoco_backend"] = "warp"
+    with pytest.raises(ValueError, match="Simulator"):
+        validate_simulator(config, {"simulator_key": "isaacgym"}, "mjwarp")
+
+
+def test_selection_filters_other_simulators_before_loading(tmp_path, monkeypatch):
+    import json
+    import scripts.plot_sem_comparison as plotting
+
+    for method in ("baseline", "sem"):
+        for simulator in ("isaacgym", "mjwarp"):
+            path = tmp_path / (method + "_" + simulator)
+            path.mkdir()
+            (path / "run.json").write_text(json.dumps(dict(
+                variant=method, seed=1, budget_s=900, simulator_key=simulator,
+                smoke_test=False, status="finished", return_code=0)))
+    loaded = []
+    def read(path, metadata, budget, simulator):
+        loaded.append(metadata["simulator_key"])
+        run = make_run(metadata["variant"], 1, 10, 899)
+        run.path, run.metadata = path, metadata
+        return run
+    monkeypatch.setattr(plotting, "read_run", read)
+    runs = select_runs(tmp_path, [1], [], 900, "mjwarp")
+    assert len(runs) == 2 and loaded == ["mjwarp", "mjwarp"]
+
+
+def test_checkpoint_inventory_deduplicates_captures_and_preserves_counts(tmp_path):
+    import csv
+    import json
+
+    run = make_run("sem", 1, 10, 900)
+    run.path = tmp_path / "run"
+    run.path.mkdir()
+    run.metadata.update(simulator_key="mjwarp", budget_s=900)
+    record = dict(requested_elapsed_s=900, step=100, checkpoint="model_0000100.pt",
+                  onnx="model_0000100.onnx", environment_transitions=413696,
+                  checkpoint_elapsed_wall_time_s=900.1)
+    (run.path / "timestamps.json").write_text(json.dumps(dict(
+        checkpoint_records=[record], records=[record], pre_target_records=[])))
+    write_checkpoint_inventory([run], tmp_path)
+    rows = list(csv.DictReader((tmp_path / "checkpoint_inventory.csv").open()))
+    assert len(rows) == 1
+    assert rows[0]["environment_transitions"] == "413696"
+    assert rows[0]["capture_kinds"] == "boundary;scheduled"
+    assert rows[0]["within_budget"] == "False"

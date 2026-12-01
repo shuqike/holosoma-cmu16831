@@ -1,13 +1,14 @@
 # Matched seed collection and analysis
 
-Primary figures and timestamp tables now use time-weighted trailing windows;
-see [the corrected postprocessing guide](sem_postprocessing.md). Raw point
+Primary figures and timestamp tables use time-weighted trailing windows;
+see [the postprocessing guide](sem_postprocessing.md). Raw point
 values and plots are retained separately as diagnostics.
 
-For the current configurable-budget protocol and timestamp-specific outputs,
-see [the timed-run guide](sem_timed_runs.md). Defaults below use 900 seconds
-and the new `budget_900s/` directory. The original completed study can still
-be plotted with `--budget 900`; do not mix protocol versions in one comparison.
+For simulator selection, checkpoint intervals, and timestamp outputs,
+see [the timed-run guide](sem_timed_runs.md). Defaults use `isaacgym`,
+900 seconds, and 60-second checkpoint spacing. Results are grouped under
+`<simulator>/budget_<seconds>s/`. Plotting also supports Isaac Gym results
+stored directly in `budget_<seconds>s/`. Do not mix protocols in a comparison.
 
 Wait until the seed-1 job finishes. On EC2, inside tmux:
 
@@ -16,7 +17,8 @@ cd ~/holosoma-cmu16831
 bash scripts/run_matched_sem_seeds.sh
 ```
 
-The script activates `hsgym` and runs eight jobs sequentially on the same GPU:
+The script activates the selected simulator's environment and runs eight jobs
+sequentially on the same GPU (`hsgym` for the default `isaacgym`):
 
 | Seed | First | Second |
 |---|---|---|
@@ -25,8 +27,8 @@ The script activates `hsgym` and runs eight jobs sequentially on the same GPU:
 | 4 | FastSAC | FastSAC+SEM |
 | 5 | FastSAC+SEM | FastSAC |
 
-All jobs use the existing launcher's 900-second budget, cold Torch/Triton
-cache, shared simulator cache, 4096 environments, and identical task settings.
+All jobs use a 900-second budget, cold Torch/Triton/Warp compilation caches,
+shared asset caches, 4096 environments, and identical task settings.
 The script stops on the first failed job; inspect its console.log before
 continuing. Do not run concurrent training or change the source/configuration
 mid-batch. Eight budgets total two hours, plus final exports/cleanup.
@@ -71,8 +73,9 @@ python scripts/plot_sem_comparison.py --budget 900 --seeds 1
 
 No Holosoma imports, policy inference, or checkpoint deserialization are used.
 The script reads saved YAML/JSON and TensorBoard scalar events. Run from the
-fork root. The script infers `aws-results/budget_<budget>s/` from `--budget`
-(default 900 seconds), and writes its `comparison/` subdirectory.
+fork root. The script infers `aws-results/<simulator>/budget_<budget>s/` from `--budget`
+(default 900 seconds) and `--simulator` (default `isaacgym`), and writes its
+`comparison/` subdirectory. MuJoCo Warp uses `--simulator mjwarp`.
 
 ## Outputs
 
