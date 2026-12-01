@@ -1,0 +1,21 @@
+simulator,method,training_seed,simulator_steps,wall_clock_s,timing_scope
+isaacgym,FastSAC,1,20099072,900,since run start incl. startup and compilation; last logged point
+isaacgym,FastSAC,2,19886080,900,since run start incl. startup and compilation; last logged point
+isaacgym,FastSAC,3,20094976,900,since run start incl. startup and compilation; last logged point
+isaacgym,FastSAC,4,20377600,900,since run start incl. startup and compilation; last logged point
+isaacgym,FastSAC,5,20508672,900,since run start incl. startup and compilation; last logged point
+isaacgym,FastSAC+SEM,1,19668992,900,since run start incl. startup and compilation; last logged point
+isaacgym,FastSAC+SEM,2,19697664,900,since run start incl. startup and compilation; last logged point
+isaacgym,FastSAC+SEM,3,20135936,900,since run start incl. startup and compilation; last logged point
+isaacgym,FastSAC+SEM,4,19906560,900,since run start incl. startup and compilation; last logged point
+isaacgym,FastSAC+SEM,5,20508672,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,1,22138880,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,2,21422080,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,3,21422080,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,4,21475328,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,5,21839872,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC+SEM,1,21348352,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC+SEM,2,20140032,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC+SEM,3,20619264,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC+SEM,4,20955136,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC+SEM,5,20750336,900,since run start incl. startup and compilation; last logged point
