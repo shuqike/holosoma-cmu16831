@@ -1,0 +1,23 @@
+simulator,method,training_seed,simulator_steps,wall_clock_s,timing_scope
+mujoco_warp,FastSAC,1,30310400,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,2,29900800,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,3,29900800,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,4,29900800,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC,5,29900800,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,PPO,1,52101120,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,PPO,2,51609600,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,PPO,3,51904512,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,PPO,4,51806208,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,PPO,5,51806208,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC (4 updates/step),1,41779200,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC (4 updates/step),2,41779200,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC (4 updates/step),3,40960000,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC (16 updates/step),1,18432000,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC (16 updates/step),2,18432000,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC (16 updates/step),3,18432000,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC (lr 1e-4),1,29900800,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC (lr 1e-4),2,29900800,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC (lr 1e-4),3,29491200,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC (lr 1e-3),1,29491200,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC (lr 1e-3),2,29900800,900,since run start incl. startup and compilation; last logged point
+mujoco_warp,FastSAC (lr 1e-3),3,29900800,900,since run start incl. startup and compilation; last logged point
