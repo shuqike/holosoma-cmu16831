@@ -34,13 +34,15 @@ fi
 
 while true; do
   date -u '+Sync started: %Y-%m-%dT%H:%M:%SZ'
-  layout_options=()
+  # Bash 3.2 treats empty arrays as unset with `set -u`; start with the
+  # nonempty common options before adding any layout-specific exclusions.
+  sync_options=("${options[@]}")
   if [[ -f "$local_dir/.legacy-rsync-excludes" ]]; then
     # These historical runs were already downloaded and moved into budget
     # folders locally. Do not recreate their former top-level locations.
-    layout_options+=(--exclude-from="$local_dir/.legacy-rsync-excludes")
+    sync_options+=(--exclude-from="$local_dir/.legacy-rsync-excludes")
   fi
-  rsync "${options[@]}" "${layout_options[@]}" \
+  rsync "${sync_options[@]}" \
     -e 'ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3' \
     "${remote}:${remote_dir%/}/" "$local_dir/"
   sync_status=$?
