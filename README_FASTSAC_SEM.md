@@ -212,7 +212,9 @@ Use `--output-root` to separate studies that share a budget.
 bash scripts/sync_ec2_results.sh
 ```
 
-It excludes caches, temporary files, and live ONNX exports. After training
+It downloads logs, metrics, checkpoints, plots, configurations, and provenance
+hashes. Source snapshots, code files, patches, and `git.json` stay on EC2.
+Caches, temporary files, and live ONNX exports are excluded. After training
 ends, stop the loop and download ONNX exports as well:
 
 ```bash
@@ -304,3 +306,12 @@ conda activate holosoma-plots && python -m pytest --confcutdir=scripts/tests scr
 `--confcutdir` avoids simulator-specific test imports. ONNX parity tests need
 ONNX and ONNX Runtime. For the broader framework, see [the upstream overview](README.md)
 and [training guide](src/holosoma/README.md).
+
+## Frozen-policy simulator transfer
+
+The bidirectional FastSAC/FastSAC+SEM evaluation uses the existing pre-15/pre-30-minute
+checkpoints without retraining. See [the sim-to-sim guide](docs/sim2sim.md) for the
+controlled protocol, source-aware coordinate adapter, resumable jobs, setup,
+upload, pilot, full evaluation, syncing, and seed-level analysis. Entry points are `upload_sim2sim.sh`, `setup_sim2sim.sh`,
+`run_pilot_sim2sim.sh`, `run_full_sim2sim.sh`, `sync_sim2sim.sh`,
+`status_sim2sim.sh`, and `analyze_sim2sim.sh` under `scripts/`.

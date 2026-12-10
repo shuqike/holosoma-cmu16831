@@ -26,7 +26,11 @@ mkdir -p "$local_dir"
 trap 'exit 0' INT TERM
 
 options=(-az --itemize-changes --partial --partial-dir=.rsync-partial --timeout=60
-  --exclude=.cache/ --exclude='*.tmp')
+  --exclude=.cache/ --exclude='*.tmp'
+  --exclude=source/ --exclude=__pycache__/ --exclude='*.py' --exclude='*.pyc'
+  --exclude='*.sh' --exclude='*.patch' --exclude=git.json)
+# Source snapshots and git.json (which embeds a source diff) stay on EC2.
+# Keep configurations, source hashes, and run metadata with the result files.
 if [[ $once == false ]]; then
   # ONNX publication is not atomic; include it only in the final pull.
   options+=(--exclude='*.onnx' --exclude='*.onnx.data')

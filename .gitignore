@@ -18,6 +18,7 @@ logs_eval
 aws-results/
 /results/
 /videos/
+/sim2sim-inputs/
 .venv-plots/
 
 # Isaacsim Converted Files
@@ -27,3 +28,4 @@ src/holosoma/holosoma/data/robots/converted_rank*/
 # other
 *.egg-info
 __pycache__
+.pytest_cache/

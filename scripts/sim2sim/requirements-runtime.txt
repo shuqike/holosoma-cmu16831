@@ -1,0 +1,29 @@
+# Evaluation-only dependencies shared by Python 3.8 and 3.10.
+# Torch is installed separately from its CUDA 12.1 wheel index.
+numpy==1.23.5
+scipy==1.10.1
+pydantic==2.10.6
+tyro==0.10.0a4
+tensordict==0.5.0
+warp-lang==1.10.0
+PyYAML==6.0.2
+loguru==0.7.3
+rich==13.9.4
+tqdm==4.67.1
+omegaconf==2.3.0
+onnx==1.17.0
+onnxruntime==1.19.2
+wandb==0.22.0
+tensorboard==2.14.0
+opencv-python==4.10.0.84
+matplotlib==3.7.5
+trimesh==4.5.3
+shapely==2.0.7
+numpy-stl==3.1.2
+yourdfpy==0.0.58
+lxml==5.3.0
+termcolor==2.4.0
+easydict==1.13
+importlib-resources==6.4.5
+pytest==8.3.5
+ninja==1.11.1.1

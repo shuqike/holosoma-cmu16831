@@ -1,0 +1,87 @@
+{
+  "version": "sim2sim-v1",
+  "training_seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "milestones_s": [
+    900,
+    1800
+  ],
+  "source_simulators": [
+    "isaacgym",
+    "mjwarp"
+  ],
+  "target_simulators": [
+    "isaacgym",
+    "mjwarp"
+  ],
+  "methods": [
+    "baseline",
+    "sem"
+  ],
+  "episodes_per_case": 64,
+  "parallel_envs": 64,
+  "episode_seconds": 20.0,
+  "physics_dt": 0.005,
+  "control_decimation": 4,
+  "minimum_height_m": 0.35,
+  "maximum_tilt_deg": 60.0,
+  "tracking_sigma": 0.25,
+  "evaluation_seed": 20261209,
+  "telemetry_interval_steps": 50,
+  "initial_conditions": {
+    "joint_offset_rad": 0.02,
+    "roll_pitch_deg": 2.0,
+    "yaw_deg": 5.0,
+    "linear_velocity_mps": 0.02,
+    "angular_velocity_radps": 0.02,
+    "gait_phase_rad": 3.141592653589793
+  },
+  "cases": [
+    {
+      "name": "forward",
+      "command": [
+        0.5,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "lateral_left",
+      "command": [
+        0.0,
+        0.3,
+        0.0
+      ]
+    },
+    {
+      "name": "lateral_right",
+      "command": [
+        0.0,
+        -0.3,
+        0.0
+      ]
+    },
+    {
+      "name": "turn_left",
+      "command": [
+        0.3,
+        0.0,
+        0.5
+      ]
+    },
+    {
+      "name": "turn_right",
+      "command": [
+        0.3,
+        0.0,
+        -0.5
+      ]
+    }
+  ],
+  "coordinate_adapter": "source-aware-angular-v1"
+}
